@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My post - CRUD Admin</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+  body{background:#0f172a;color:white;padding:20px}
+  h1{text-align:center;margin-bottom:5px;font-size:32px}
+  h1 span{color:#a78bfa}
+  p.sub{text-align:center;color:#94a3b8;margin-bottom:25px}
+  .top-bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:20px}
+  input,select,textarea{background:#1e293b;border:1px solid #334155;color:white;padding:12px;border-radius:10px;width:100%;outline:none}
+  input:focus,textarea:focus{border-color:#a78bfa}
+  .form-card{background:#1e293b;padding:20px;border-radius:16px;max-width:650px;margin:0 auto 25px;border:1px solid #334155}
+  .form-card h3{margin-bottom:12px;color:#a78bfa}
+  .row{display:flex;gap:10px}
+  button{cursor:pointer;border:none;padding:12px 18px;border-radius:10px;font-weight:700}
+  .btn-add{background:#8b5cf6;color:white;width:100%;margin-top:12px;font-size:16px}
+  .btn-add:hover{background:#7c3aed}
+  .search-row{display:flex;gap:10px;max-width:900px;margin:0 auto 20px}
+  .search-row input{flex:2}
+  .search-row select{flex:1}
+  #posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;max-width:1000px;margin:auto}
+  .card{background:white;color:#0f172a;border-radius:16px;overflow:hidden;padding-bottom:14px}
+  .card img{width:100%;height:200px;object-fit:cover;background:#e2e8f0}
+  .card-body{padding:14px}
+  .badge{display:inline-block;background:#ede9fe;color:#6d28d9;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:8px}
+  .card-body h3{font-size:18px;margin-bottom:6px}
+  .card-body p{font-size:14px;color:#475569;line-height:1.5}
+  .card-btns{display:flex;gap:8px;margin-top:12px}
+  .btn-edit{flex:1;background:#f59e0b;color:white}
+  .btn-del{flex:1;background:#ef4444;color:white}
+  .btn-view{flex:1;background:#0f172a;color:white}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+</style>
+</head>
+<body>
+
+<h1>My post <span>CRUD</span></h1>
+<p class="sub">Module 04 - Create • Read • Update • Delete</p>
+
+<div class="form-card">
+  <h3 id="formTitle">➕ Add New post</h3>
+  <input type="hidden" id="editId">
+  <input id="title" placeholder="post Title - ex: My Travel Story"><br><br>
+  <div class="row">
+    <select id="category">
+      <option value="Tech">Tech</option>
+      <option value="Travel">Travel</option>
+      <option value="Food">Food</option>
+      <option value="Life">Life</option>
+      <option value="Devotional">Devotional</option>
+    </select>
+    <input id="image" placeholder="Image URL (https://...)">
+  </div><br>
+  <textarea id="content" rows="4" placeholder="post content rayandi..."></textarea>
+  <button class="btn-add" onclick="savepost()" id="saveBtn">Save post</button>
+  <button class="btn-add" onclick="resetForm()" style="background:#334155;margin-top:8px">Cancel Edit</button>
+</div>
+
+<div class="search-row">
+  <input id="search" placeholder="🔍 Search posts by title..." oninput="loadposts()">
+  <select id="filterCat" onchange="loadposts()">
+    <option value="All">All Categories</option>
+    <option value="Tech">Tech</option>
+    <option value="Travel">Travel</option>
+    <option value="Food">Food</option>
+    <option value="Life">Life</option>
+    <option value="Devotional">Devotional</option>
+  </select>
+</div>
+
+<div id="posts"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://xbivbfgehrtqwooirtmn.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_Qk0a66feXcAygme3Cwu1oA_90qu2aPS";
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function loadposts(){
+    let {data, error} = await supabaseClient.from('posts').select('*').order('id',{ascending:false});
+    if(error){ alert(error.message); return; }
+    let search = document.getElementById('search').value.toLowerCase();
+    let cat = document.getElementById('filterCat').value;
+    let filtered = data.filter(b => 
+      b.title.toLowerCase().includes(search) && (cat==='All' || b.category===cat)
+    );
+    let html = "";
+    filtered.forEach(b => {
+      html += `<div class="card">
+        ${b.image ? `<img src="${b.image}" onerror="this.style.display='none'">` : ''}
+        <div class="card-body">
+          <span class="badge">${b.category || 'General'}</span>
+          <h3>${b.title}</h3>
+          <p>${(b.content||'').substring(0,100)}...</p>
+          <div class="card-btns">
+            <button class="btn-edit" onclick="editpost(${b.id})">Edit</button>
+            <button class="btn-del" onclick="deletepost(${b.id})">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    });
+    document.getElementById('posts').innerHTML = html || "<p style='text-align:center'>No posts found</p>";
+  }
+
+  async function savepost(){
+    let id = document.getElementById('editId').value;
+    let post = {
+      title: document.getElementById('title').value,
+      category: document.getElementById('category').value,
+      image: document.getElementById('image').value,
+      content: document.getElementById('content').value
+    };
+    if(!post.title || !post.content){ alert("Title & Content kavali!"); return; }
+    let res;
+    if(id){ res = await supabaseClient.from('posts').update(post).eq('id', id); }
+    else { res = await supabaseClient.from('posts').insert([post]); }
+    if(res.error) alert(res.error.message);
+    else { alert(id ? "Updated ✅" : "Created ✅"); resetForm(); loadposts(); }
+  }
+
+  async function editpost(id){
+    let {data} = await supabaseClient.from('posts').select('*').eq('id', id).single();
+    document.getElementById('editId').value = data.id;
+    document.getElementById('title').value = data.title;
+    document.getElementById('category').value = data.category;
+    document.getElementById('image').value = data.image || '';
+    document.getElementById('content').value = data.content;
+    document.getElementById('formTitle').innerText = "✏️ Edit post";
+    document.getElementById('saveBtn').innerText = "Update post";
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  async function deletepost(id){
+    if(!confirm("Delete cheyala?")) return;
+    let {error} = await supabaseClient.from('posts').delete().eq('id', id);
+    if(error) alert(error.message); else loadposts();
+  }
+
+  function resetForm(){
+    document.getElementById('editId').value='';
+    document.getElementById('title').value='';
+    document.getElementById('content').value='';
+    document.getElementById('image').value='';
+    document.getElementById('formTitle').innerText="➕ Add New post";
+    document.getElementById('saveBtn').innerText="Save post";
+  }
+  loadposts();
+</script>
+</body>
+</html>
